@@ -1,46 +1,27 @@
-# POTS & Feature Toggles – Tests d'Intégration
+# Projet POTS - Feature Toggles
 
-Simulation Java d'un service téléphonique de base (**POTS – Plain Old Telephone Service**) enrichi par **Feature Toggles** afin d'étudier expérimentalement la détection des conflits d'interaction (*Feature Interaction Problem*) via le **Pairwise Testing** vs l'intégration incrémentale classique.
+Simulation simple d'un service téléphonique (POTS) en Java utilisant des feature toggles, pour étudier les tests d'intégration et le pairwise testing.
 
-## Structure du projet
+## Ce qui est fait
 
-```text
-pots-feature-toggles/
-├── pom.xml
-└── src/
-    ├── main/java/pots/
-    │   ├── Feature.java       # Catalogue des 8 fonctionnalités (F1 à F8)
-    │   ├── FeatureFlags.java  # Interrupteurs booléens (true/false + bitmask)
-    │   ├── PhoneState.java    # Les 8 états d'un téléphone (IDLE, DIAL_TONE, RINGING, ON_HOLD...)
-    │   ├── Phone.java         # Téléphone indépendant (aucune référence vers d'autres Phone)
-    │   └── Switchboard.java   # Central téléphonique orchestrant POTS et les flags
-    └── test/java/pots/
-        ├── PotsInvariants.java              # Règles de non-régression POTS réutilisables
-        ├── PotsTest.java                    # Tests unitaires et non-régression de POTS seul
-        ├── F2CallForwardingOnBusyTest.java  # Tests unitaires et non-régression de F2 (CFB)
-        ├── F3CallWaitingTest.java           # Tests unitaires et non-régression de F3 (CW)
-        └── F2F3IntegrationConflictTest.java # Démonstration Pairwise du conflit F2 vs F3
-```
+- Socle POTS : `Phone`, `PhoneState`, `Switchboard`, `FeatureFlags` + tests de base (`PotsTest`)
+- **F2 (Call Forwarding on Busy)** : renvoi sur occupation, renvoi en cascade et détection de boucles (`F2CallForwardingOnBusyTest`)
+- **F3 (Call Waiting)** : signal de double appel, mise en attente (`ON_HOLD`) et bascule via `flash()` (`F3CallWaitingTest`)
+- Test d'intégration **F2 + F3** montrant le conflit entre les deux features (`F2F3IntegrationConflictTest`)
 
-## État d'avancement
+## Reste à faire
 
-- [x] **Phase 1 – Socle POTS** (`Phone`, `PhoneState`, `Switchboard`, `FeatureFlags`) + tests de non-régression
-- [x] **Phase 2 – Objectif Présentation avant Noël** :
-  - [x] **F2 – Call Forwarding on Busy (CFB)** : renvoi sur occupation, cascade, anti-boucle (`B -> C -> B`) et anti-auto-appel (`A -> B -> A`)
-  - [x] **F3 – Call Waiting (CW / Double appel)** : signal de double appel, mise en attente (`ON_HOLD`) et bascule va-et-vient via `FLASH`
-  - [x] **Conflit d'intégration F2 + F3** : mise en évidence automatique par test Pairwise (`F2_CFB=true, F3_CW=true`)
-- [ ] **Phase 3 – Développement de F1, F4, F5, F6, F7, F8**
-- [ ] **Phase 4 & 5 – Campagnes Pairwise vs Classique vs Exhaustive ($2^8 = 256$) et Rapport final**
+- Implémenter les autres features prévues dans `Feature.java` (`F1_CFU`, `F4_TWC`, `F5_OCS`, `F6_TCS`, `F7_CND`, `F8_AR`)
+- Mettre en place les campagnes de tests (pairwise, incrémental, exhaustif) et analyser les résultats
 
-## Commandes de test (Maven)
+## Lancer les tests
 
 ```bash
-# Exécuter toute la suite (POTS + F2 + F3 + détection du conflit F2/F3) :
 mvn test
+```
 
-# Exécuter uniquement la démonstration du conflit F2 vs F3 :
+Pour lancer uniquement le test de conflit F2 / F3 :
+
+```bash
 mvn test -Dtest=F2F3IntegrationConflictTest
-
-# [Démo Live Soutenance] Faire échouer volontairement JUnit en rouge sur le conflit F2 vs F3 :
-mvn test -Dtest=F2F3IntegrationConflictTest -Ddemo.failOnConflict=true
 ```

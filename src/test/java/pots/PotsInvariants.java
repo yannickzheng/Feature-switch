@@ -1,40 +1,25 @@
 package pots;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Assertions réutilisables vérifiant les invariants de non-régression de POTS (Section 3.3 du cadrage).
- * Ces règles doivent rester vraies quelle que soit la combinaison de FeatureFlags activée.
+ * Vérifications de cohérence sur l'état des connexions du central.
  */
-public final class PotsInvariants {
+public class PotsInvariants {
 
-    private PotsInvariants() {
-    }
-
-    /**
-     * Vérifie la cohérence globale du central pour un ensemble de téléphones :
-     * - Aucun téléphone n'est connecté à lui-même.
-     * - Symétrie des connexions : si A est CONNECTED à B, alors B est CONNECTED à A.
-     */
-    public static void assertSystemConsistency(Switchboard switchboard, Phone... phones) {
+    public static void checkConsistency(Switchboard sb, Phone... phones) {
         for (Phone phone : phones) {
-            String number = phone.getNumber();
-            String partnerNumber = switchboard.getConnectedPartner(number);
-
             if (phone.getState() == PhoneState.CONNECTED) {
-                assertNotNull(partnerNumber,
-                        "Le téléphone " + number + " est CONNECTED mais n'a pas de correspondant dans le Switchboard");
-                assertNotEquals(number, partnerNumber,
-                        "Invariant violé : le téléphone " + number + " est connecté à lui-même");
+                String num = phone.getNumber();
+                String partnerNum = sb.getConnectedPartner(num);
 
-                Phone partner = switchboard.getPhone(partnerNumber);
-                assertNotNull(partner, "Le correspondant " + partnerNumber + " est introuvable");
-                assertEquals(PhoneState.CONNECTED, partner.getState(),
-                        "Invariant de symétrie violé : " + number + " est CONNECTED mais " + partnerNumber + " est " + partner.getState());
-                assertEquals(number, switchboard.getConnectedPartner(partnerNumber),
-                        "Invariant de symétrie violé : " + number + " -> " + partnerNumber + " n'est pas réciproque");
+                assertNotNull(partnerNum, num + " est CONNECTED mais n'a pas de correspondant");
+                assertNotEquals(num, partnerNum, num + " ne peut pas être connecté à lui-même");
+
+                Phone partner = sb.getPhone(partnerNum);
+                assertNotNull(partner);
+                assertEquals(PhoneState.CONNECTED, partner.getState());
+                assertEquals(num, sb.getConnectedPartner(partnerNum));
             }
         }
     }
