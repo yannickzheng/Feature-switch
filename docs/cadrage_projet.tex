@@ -1,0 +1,316 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[french]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper, top=2.0cm, bottom=2.0cm, left=2.2cm, right=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage[nobottomtitles*]{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage{hyperref}
+
+% Palette sobre (bleu ardoise + gris léger)
+\definecolor{accent}{HTML}{1F3A5F}
+\definecolor{accentlight}{HTML}{F3F6FA}
+\definecolor{muted}{HTML}{5A6577}
+\definecolor{bordergray}{HTML}{D6DCE5}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accent,
+    urlcolor=accent,
+    citecolor=accent,
+    pdftitle={Cadrage du projet : Feature toggles et tests d'intégration sur POTS}
+}
+
+% Typographie et espacements
+\linespread{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\setlist[itemize]{label=\textcolor{accent}{\textbullet}, leftmargin=1.35em, itemsep=2pt, topsep=2.5pt}
+\setlist[enumerate]{leftmargin=1.55em, itemsep=2pt, topsep=2.5pt}
+
+% Titres de sections sans-serif, protégés contre les titres orphelins en bas de page
+\renewcommand{\bottomtitlespace}{0.14\textheight}
+\titleformat{\section}
+    {\large\sffamily\bfseries\color{accent}}
+    {\thesection.}{0.5em}{}
+    [\vspace{2pt}\color{bordergray}\titlerule]
+\titlespacing*{\section}{0pt}{13pt}{5pt}
+
+\titleformat{\subsection}
+    {\normalsize\sffamily\bfseries\color{accent!85!black}}
+    {\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{9pt}{3pt}
+
+% En-têtes et pieds de page
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\sffamily\color{muted}Projet DSI -- Feature toggles et tests d'intégration (POTS)}
+\fancyhead[R]{\footnotesize\sffamily\color{muted}Document de cadrage}
+\fancyfoot[C]{\footnotesize\sffamily\color{muted}\thepage\ / \pageref{LastPage}}
+
+\fancypagestyle{firstpage}{
+    \fancyhf{}
+    \renewcommand{\headrulewidth}{0pt}
+    \fancyfoot[C]{\footnotesize\sffamily\color{muted}\thepage\ / \pageref{LastPage}}
+}
+
+\begin{document}
+\thispagestyle{firstpage}
+
+% --- En-tête de titre ---
+\noindent
+{\color{accent}\rule{\linewidth}{2pt}}
+\vspace{8pt}
+
+{\footnotesize\sffamily\bfseries\color{accent}PROJET 1 -- TESTS D'INTÉGRATION}\\[5pt]
+{\LARGE\sffamily\bfseries Feature toggles et tests d'intégration\\[2pt]
+sur un système téléphonique (POTS)}\\[10pt]
+{\small\sffamily\color{muted}
+\begin{tabular}{@{}l@{\hspace{1.8em}}l@{}}
+\textbf{Équipe :} & CANAVESE Hugo, ECH CHACHOUI Hamza, MOULIN Kelvin, ZHENG Yannick \\
+\textbf{Encadrant :} & J. Paul Gibson \\
+\textbf{Date :} & Décembre 2026 \\
+\end{tabular}
+}
+
+\vspace{8pt}
+\noindent{\color{bordergray}\rule{\linewidth}{0.6pt}}
+\vspace{6pt}
+
+% --- Résumé court ---
+\noindent
+\colorbox{accentlight}{%
+\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+\vspace{2pt}
+{\small\sffamily\bfseries\color{accent}Résumé}\\[3pt]
+{\small Ce document présente le cadrage de notre projet consacré à l'utilisation des \emph{feature toggles} dans le cadre des tests d'intégration. Nous développons en Java un simulateur de service téléphonique (POTS) enrichi de 8 fonctionnalités activables indépendamment, afin de comparer expérimentalement l'efficacité du \emph{pairwise testing} et de l'intégration incrémentale classique par rapport à un test exhaustif des 256 configurations possibles.}
+\vspace{2pt}
+}}
+
+\vspace{10pt}
+
+% --- Sommaire ---
+{\small
+\renewcommand{\contentsname}{\sffamily\normalsize\color{accent}Sommaire}
+\tableofcontents
+}
+
+\newpage
+
+% ============================================================================
+\section{Contexte et objectif du projet}
+
+\subsection{Problématique des feature toggles}
+
+Les \emph{feature toggles} (ou \emph{feature flags / switches}) sont des interrupteurs booléens placés dans le code afin d'activer ou de désactiver une fonctionnalité sans modifier la branche principale. Ils facilitent l'intégration continue et permettent de désactiver rapidement une fonctionnalité défaillante.
+
+En contrepartie, ils compliquent fortement les tests d'intégration. Avec $N$ fonctionnalités activables indépendamment, le nombre de configurations possibles atteint $2^N$ :
+\begin{itemize}
+    \item pour $N = 8$ fonctionnalités, il existe $2^8 = 256$ combinaisons ;
+    \item pour $N = 20$ fonctionnalités, il y en a déjà plus d'un million ($2^{20} = 1\,048\,576$).
+\end{itemize}
+Sur un vrai système, tester exhaustivement toutes les combinaisons n'est donc pas réaliste.
+
+\subsection{Question étudiée}
+
+Le projet vise à évaluer expérimentalement si le \emph{pairwise testing} (test par paires de fonctionnalités) constitue une bonne stratégie d'intégration face à des feature toggles. Pour cela, nous réalisons une simulation en Java d'un service téléphonique de base (\emph{POTS -- Plain Old Telephone Service}) enrichi de 8 fonctionnalités commandées chacune par un flag booléen.
+
+Comme $2^8 = 256$ reste mesurable en laboratoire, nous pouvons comparer les bugs d'intégration détectés par différentes approches (pairwise, paires isolées et intégration incrémentale classique) par rapport à la vérité terrain obtenue en testant les 256 configurations.
+
+% ============================================================================
+\section{État de l'art}
+
+\subsection{Feature toggles et coût de test}
+
+Les \emph{feature toggles} ont été formalisés par Fowler (2010) puis détaillés par Hodgson (2017) sur \emph{martinfowler.com}. Ils permettent de découpler le déploiement technique du code de l'activation fonctionnelle. Leur principal inconvénient est l'accumulation de branches conditionnelles dans le code et l'apparition d'interactions imprévues lorsque plusieurs interrupteurs sont actifs en même temps : deux fonctionnalités qui compilent et passent leurs tests unitaires séparément peuvent entrer en conflit à l'exécution.
+
+\subsection{Problème d'interaction de fonctionnalités dans POTS}
+
+Dans la littérature en génie logiciel (Zave, 1993 ; Calder et al., 2003), la téléphonie POTS est un cas d'étude classique du \emph{Feature Interaction Problem}. Un conflit apparaît lorsque deux fonctionnalités $F_i$ et $F_j$ respectent leur spécification isolément sur POTS, mais produisent un comportement incohérent lorsqu'elles sont activées ensemble :
+\begin{itemize}
+    \item \emph{même déclencheur} : si un abonné occupé active à la fois le renvoi sur occupation et le double appel, les deux règles réagissent au même événement ;
+    \item \emph{ressource partagée} : la touche \texttt{FLASH} est utilisée aussi bien par le double appel que par l'appel à trois ;
+    \item \emph{contournement d'une règle} : un renvoi d'appel peut amener à joindre un numéro pourtant présent dans une liste noire.
+\end{itemize}
+
+\subsection{Pairwise testing}
+
+Les travaux empiriques du NIST (Kuhn et al., 2004) sur plusieurs systèmes logiciels indiquent que la majorité des défauts (environ 70\,\% à 90\,\%) sont déclenchés par une seule fonctionnalité ou par l'interaction de deux fonctionnalités. Les défauts qui exigent trois fonctionnalités actives simultanément sont moins fréquents, mais passent inaperçus si les tests se limitent à une couverture de degré 2.
+
+% ============================================================================
+\section{Spécification du système de base (POTS)}
+
+\subsection{Principe d'architecture}
+
+Chaque téléphone est modélisé comme un objet autonome qui ne connaît que son numéro, son état courant et ses propres réglages. Un téléphone ne possède aucune référence vers un autre téléphone : toutes les communications passent par un central téléphonique (\texttt{Switchboard}).
+
+\subsection{États et actions d'un téléphone}
+
+Un téléphone peut se trouver dans l'un des 8 états suivants :
+\begin{itemize}
+    \item \texttt{IDLE} : combiné raccroché, au repos ;
+    \item \texttt{DIAL\_TONE} : combiné décroché, en attente d'un numéro ;
+    \item \texttt{RINGING} : le téléphone sonne suite à un appel entrant ;
+    \item \texttt{WAITING\_ANSWER} : l'appelant attend que le destinataire décroche ;
+    \item \texttt{CONNECTED} : communication établie ;
+    \item \texttt{BUSY\_TONE} : tonalité d'occupation (destinataire occupé ou numéro invalide) ;
+    \item \texttt{DISCONNECTED} : le correspondant a raccroché ;
+    \item \texttt{ON\_HOLD} : correspondant mis en attente (double appel ou appel à 3).
+\end{itemize}
+
+Quatre actions utilisateur sont exposées sur un téléphone :
+\begin{enumerate}
+    \item \texttt{pickUp()} : passe de \texttt{IDLE} à \texttt{DIAL\_TONE}, ou décroche un appel en état \texttt{RINGING}.
+    \item \texttt{dial(number)} : fait sonner le destinataire s'il est \texttt{IDLE}, sinon renvoie \texttt{BUSY\_TONE}.
+    \item \texttt{hangUp()} : raccroche et remet le téléphone à \texttt{IDLE}.
+    \item \texttt{flash()} : touche spéciale utilisée pour basculer entre appels ou mettre en conférence.
+\end{enumerate}
+
+\subsection{Invariants de non-régression de POTS}
+
+Quelle que soit la combinaison de fonctionnalités activées, quatre propriétés de base doivent rester vraies :
+\begin{itemize}
+    \item un appel à \texttt{hangUp()} ramène toujours immédiatement le téléphone à l'état \texttt{IDLE} ;
+    \item un téléphone ne peut jamais être connecté à lui-même ;
+    \item la relation de communication est symétrique (si $A$ est connecté à $B$, alors $B$ est connecté à $A$) ;
+    \item le routage d'un appel termine toujours (aucune boucle infinie sur les renvois).
+\end{itemize}
+
+% ============================================================================
+\section{Fonctionnalités retenues et interactions visées}
+
+Nous avons retenu 8 fonctionnalités classiques des services téléphoniques (tableau~\ref{tab:features}), chacune contrôlée par un flag dans \texttt{FeatureFlags}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\rowcolor{accentlight}
+\textbf{Code} & \textbf{Fonctionnalité} & \textbf{Spécification résumée} \\
+\midrule
+\texttt{F1\_CFU} & Call Forwarding Unconditional & Renvoie systématiquement tous les appels entrants vers un numéro configuré. \\
+\texttt{F2\_CFB} & Call Forwarding on Busy & Si le destinataire est occupé, renvoie l'appel vers un autre numéro au lieu de renvoyer \texttt{BUSY\_TONE}. \\
+\texttt{F3\_CW}  & Call Waiting (double appel) & Si $B$ est en ligne avec $A$ et que $C$ appelle, $B$ reçoit un signal et peut appuyer sur \texttt{FLASH} pour mettre $A$ en attente et parler à $C$. \\
+\texttt{F4\_TWC} & Three-Way Calling (appel à 3) & En ligne avec $B$, $A$ peut appuyer sur \texttt{FLASH} pour mettre $B$ en attente, appeler $C$, puis réappuyer sur \texttt{FLASH} pour établir une conférence à 3. \\
+\texttt{F5\_OCS} & Originating Call Screening & Liste noire sortante : bloque les appels émis vers des numéros interdits. \\
+\texttt{F6\_TCS} & Terminating Call Screening & Liste noire entrante : rejette les appels provenant de numéros bloqués. \\
+\texttt{F7\_CND} & Caller ID & Affiche le numéro de l'appelant sur le téléphone qui sonne. \\
+\texttt{F8\_AR}  & Automatic Recall & Permet de rappeler automatiquement le dernier numéro ayant appelé. \\
+\bottomrule
+\end{tabularx}
+\caption{Catalogue des 8 fonctionnalités prévues dans le projet.}
+\label{tab:features}
+\end{table}
+
+\subsection{Exemples d'interactions à tester}
+
+Les tests d'intégration cibleront notamment les conflits suivants :
+\begin{itemize}
+    \item \texttt{F2 / F3} (renvoi sur occupation et double appel) : si $B$ est en ligne avec les deux options activées et que $C$ appelle, l'appel est-il renvoyé (F2) ou signalé en double appel (F3) ? C'est le premier conflit mis en évidence dans notre prototype actuel.
+    \item \texttt{F3 / F4} (double appel et appel à 3) : les deux fonctionnalités réagissent à la touche \texttt{FLASH} pendant une communication.
+    \item \texttt{F1 ou F2 / F5--F6} (renvois et listes noires) : si $A$ n'a pas le droit d'appeler $C$, un appel de $A$ vers $B$ renvoyé vers $C$ contourne-t-il le filtrage ?
+    \item \texttt{F1 / F7} (renvoi et Caller ID) : lors d'un appel de $A$ vers $B$ renvoyé vers $C$, quel numéro doit s'afficher chez $C$ ?
+    \item \emph{Interactions d'ordre 3} : nous vérifierons aussi si certaines combinaisons de trois fonctionnalités (par exemple \texttt{F2 + F3 + F4} ou \texttt{F1 + F5 + F8}) révèlent des conflits non visibles par paires.
+\end{itemize}
+
+% ============================================================================
+\newpage
+\section{Architecture et protocole expérimental}
+
+\subsection{Structure du code Java}
+
+Le projet est développé en Java (Maven + JUnit 5) autour de trois classes principales (figure~\ref{fig:arch}) :
+\begin{enumerate}
+    \item \texttt{FeatureFlags} : stocke les fonctionnalités activées et expose la méthode \texttt{isEnabled(...)}.
+    \item \texttt{Phone} : représente un téléphone (numéro, état \texttt{PhoneState}, réglages des features) et délègue ses actions au central.
+    \item \texttt{Switchboard} : centralise l'annuaire, gère les appels en cours et vérifie les flags actifs lors du routage.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw=accent, rounded corners=3pt, fill=accentlight, minimum width=2.8cm, minimum height=0.95cm, font=\sffamily\small, align=center},
+    flagbox/.style={draw=accent!70, dashed, rounded corners=3pt, fill=white, minimum width=3.2cm, minimum height=0.85cm, font=\sffamily\small, align=center},
+    arr/.style={<->, >=Stealth, thick, color=accent!80}
+]
+    \node[box] (p1) {\textbf{Phone A}\\{\scriptsize \texttt{101}}};
+    \node[box, right=1.8cm of p1, minimum width=3.4cm] (sb) {\textbf{Switchboard}\\{\scriptsize routage \& états}};
+    \node[box, right=1.8cm of sb] (p2) {\textbf{Phone B}\\{\scriptsize \texttt{102}}};
+    \node[flagbox, below=0.8cm of sb] (ff) {\textbf{FeatureFlags}\\{\scriptsize F1 \dots\ F8 (on/off)}};
+
+    \draw[arr] (p1) -- node[above, font=\scriptsize\sffamily\color{muted}]{actions} (sb);
+    \draw[arr] (sb) -- node[above, font=\scriptsize\sffamily\color{muted}]{actions} (p2);
+    \draw[->, >=Stealth, thick, color=accent!70] (sb) -- node[right, font=\scriptsize\sffamily\color{muted}]{\texttt{isEnabled()}} (ff);
+\end{tikzpicture}
+\caption{Architecture retenue : les téléphones ne communiquent jamais directement entre eux.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Méthode de développement et de test}
+
+Pour chaque fonctionnalité, les spécifications sont validées en commun. Afin d'éviter d'écrire des tests trop calqués sur l'implémentation, la rédaction des tests JUnit (unitaires + non-régression POTS) et le codage de la fonctionnalité dans \texttt{Switchboard} sont répartis entre deux membres de l'équipe sur des branches Git distinctes.
+
+\subsection{Protocole de l'expérience finale}
+
+Un \emph{bug d'intégration} est comptabilisé lorsqu'une combinaison de flags viole soit un invariant POTS, soit la spécification d'au moins une fonctionnalité active qui fonctionnait pourtant seule. Une fois les 8 fonctionnalités implémentées, nous comparerons quatre campagnes automatisées :
+\begin{enumerate}
+    \item \emph{Paires isolées} : activation des fonctionnalités deux par deux uniquement ($\binom{8}{2} = 28$ configurations où exactement deux flags sont actifs) afin d'identifier directement chaque conflit binaire.
+    \item \emph{Pairwise (couverture 2-wise)} : utilisation d'un \emph{covering array} de degré 2 (environ 6 à 8 configurations couvrant tous les couples booléens possibles entre chaque paire de flags), plus proche de la pratique industrielle.
+    \item \emph{Intégration incrémentale classique} : activation cumulative une par une ($F_1$, puis $F_1+F_2$, \dots, jusqu'aux 8 features), répétée sur plusieurs ordres d'intégration.
+    \item \emph{Exhaustif (référence)} : exécution sur l'ensemble des $2^8 = 256$ configurations possibles pour calculer le taux réel de détection de chaque méthode et mesurer le compromis coût / couverture.
+\end{enumerate}
+
+% ============================================================================
+\newpage
+\section{Planning prévisionnel}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}l l X l@{}}
+\toprule
+\rowcolor{accentlight}
+\textbf{Phase} & \textbf{Période} & \textbf{Objectifs principaux} & \textbf{Statut} \\
+\midrule
+Étape 1 & Nov. 2026 & Mise en place Git/Maven, cadrage, socle POTS, \texttt{FeatureFlags} et tests de base. & Terminé \\
+Étape 2 & Déc. 2026 & Implémentation de F2 (\texttt{CFB}) et F3 (\texttt{CW}), tests unitaires et mise en évidence du conflit F2/F3 (présentation intermédiaire). & Terminé \\
+Étape 3 & Jan.--Fév. 2027 & Implémentation et tests des 6 autres fonctionnalités (F1, F4, F5, F6, F7, F8). & À venir \\
+Étape 4 & Mars--Avr. 2027 & Campagnes expérimentales (paires isolées, pairwise 2-wise, incrémental, exhaustif 256), analyse des résultats et rapport final. & À venir \\
+\bottomrule
+\end{tabularx}
+\caption{Feuille de route du projet.}
+\label{tab:planning}
+\end{table}
+
+% ============================================================================
+\section*{Références}
+\addcontentsline{toc}{section}{Références}
+
+{\sloppy
+\begin{itemize}[leftmargin=1.2em, itemsep=2.5pt]
+    \item M.~Calder, M.~Kolberg, E.~H.~Magill, S.~Reiff-Marganiec (2003). \emph{Feature interaction\hbox{:} a critical review and considered forecast}. Computer Networks, 41(1), 115--141.
+    \item M.~Fowler (2010). \emph{FeatureToggle}. \url{https://martinfowler.com/bliki/FeatureToggle.html}
+    \item P.~Hodgson (2017). \emph{Feature Toggles (aka Feature Flags)}. \url{https://martinfowler.com/articles/feature-toggles.html}
+    \item D.~R.~Kuhn, D.~R.~Wallace, A.~M.~Gallo Jr. (2004). \emph{Software Fault Interactions and Implications for Software Testing}. IEEE Transactions on Software Engineering, 30(6), 418--421.
+    \item P.~Zave (1993). \emph{Feature interactions and formal specifications in telecommunications}. IEEE Computer, 26(8), 20--28.
+\end{itemize}
+}
+
+\end{document}
