@@ -136,7 +136,7 @@ Comme $2^8 = 256$ reste mesurable en laboratoire, nous pouvons comparer les bugs
 
 \subsection{Feature toggles et coût de test}
 
-Les \emph{feature toggles} ont été formalisés par Fowler (2010) puis détaillés par Hodgson (2017) sur \emph{martinfowler.com}. Ils permettent de découpler le déploiement technique du code de l'activation fonctionnelle. Leur principal inconvénient est l'accumulation de branches conditionnelles dans le code et l'apparition d'interactions imprévues lorsque plusieurs interrupteurs sont actifs en même temps : deux fonctionnalités qui compilent et passent leurs tests unitaires séparément peuvent entrer en conflit à l'exécution.
+Les \emph{feature toggles} ont été formalisés par Fowler (2010) puis détaillés par Hodgson (2017) sur \emph{martinfowler.com}. Ils permettent de découpler le déploiement technique du code de l'activation fonctionnelle. Leur principal inconvénient est l'accumulation de branches conditionnelles dans le code et l'apparition d'interactions imprévues lorsque plusieurs interrupteurs sont actifs en même temps (deux fonctionnalités qui compilent et passent leurs tests unitaires séparément peuvent entrer en conflit à l'exécution).
 
 \subsection{Problème d'interaction de fonctionnalités dans POTS}
 
