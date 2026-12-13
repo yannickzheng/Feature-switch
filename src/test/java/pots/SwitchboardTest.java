@@ -231,6 +231,25 @@ class SwitchboardTest {
         }
 
         @Test
+        @DisplayName("F3 : le correspondant raccroche pendant un double appel -> le double appel sonne chez l'abonné")
+        void testPartnerHangsUpDuringCallWaiting() {
+            // Bug trouvé par RandomSimulationTest : B restait DISCONNECTED avec le signal allumé
+            callWaitingOnB();
+
+            phoneA.hangUp();
+
+            assertEquals(PhoneState.RINGING, phoneB.getState());
+            assertFalse(phoneB.hasCallWaitingAlert());
+            assertEquals(PhoneState.WAITING_ANSWER, phoneC.getState());
+
+            phoneB.pickUp();
+
+            assertEquals(PhoneState.CONNECTED, phoneB.getState());
+            assertEquals("103", switchboard.getConnectedPartner("102"));
+            checkConsistency();
+        }
+
+        @Test
         @DisplayName("L'appelé rejette l'appel pendant la sonnerie -> l'appelant entend occupé")
         void testCalleeRejectsWhileRinging() {
             phoneA.pickUp();
