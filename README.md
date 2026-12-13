@@ -25,3 +25,8 @@ Pour lancer uniquement le test de conflit F2 / F3 :
 ```bash
 mvn test -Dtest=F2F3IntegrationConflictTest
 ```
+
+## Couverture de code
+
+`mvn test` génère aussi un rapport de couverture JaCoCo (même moteur qu'EclEmma) :
+ouvrir `target/site/jacoco/index.html`.
