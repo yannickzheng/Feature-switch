@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Timeout;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests pour la feature F2 : Call Forwarding on Busy (renvoi sur occupation).
+ * Tests pour la feature F2 (Call Forwarding on Busy, renvoi sur occupation).
  */
 class F2CallForwardingOnBusyTest {
 

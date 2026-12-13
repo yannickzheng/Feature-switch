@@ -8,15 +8,15 @@ import java.util.Set;
 /**
  * Central téléphonique qui gère les appels entre téléphones
  * selon les feature toggles activés.
- * <p>
- * Le central tient l'annuaire des téléphones et l'état de tous les appels
- * (sonneries, communications, doubles appels et mises en attente). C'est lui qui
- * change l'état des {@link Phone} en réponse à leurs actions, et qui consulte les
- * {@link FeatureFlags} avant d'appliquer F2 (renvoi sur occupation) ou F3 (double appel).
- * <p>
- * Invariants maintenus : une communication est toujours symétrique (A en ligne avec B
- * si et seulement si B est en ligne avec A), aucun téléphone n'est en ligne avec
- * lui-même, et {@code hangUp()} ramène toujours le téléphone à {@link PhoneState#IDLE}.
+ *
+ * Il garde l'annuaire des téléphones et l'état des appels en cours
+ * (sonneries, communications, doubles appels et mises en attente).
+ * C'est lui qui met à jour l'état des {@link Phone} après chaque action
+ * et qui consulte {@link FeatureFlags} avant d'appliquer F2 ou F3.
+ *
+ * Les appels actifs restent toujours symétriques (A en ligne avec B si et seulement
+ * si B est en ligne avec A), aucun téléphone ne peut être connecté à lui-même
+ * et {@code hangUp()} ramène toujours à {@link PhoneState#IDLE}.
  */
 public class Switchboard {
 
@@ -38,14 +38,17 @@ public class Switchboard {
     /**
      * Crée un central sans téléphone.
      *
-     * @param flags feature toggles consultés par le central ; ils peuvent être
-     *              modifiés ensuite, le central lit toujours leur valeur courante
+     * @param flags feature toggles consultés par le central (le central lit toujours leur état courant)
      */
     public Switchboard(FeatureFlags flags) {
         this.flags = flags;
     }
 
-    /** @return les feature toggles du central */
+    /**
+     * Renvoie les feature toggles utilisés par le central.
+     *
+     * @return les feature toggles du central
+     */
     public FeatureFlags getFlags() {
         return flags;
     }
@@ -67,6 +70,8 @@ public class Switchboard {
     }
 
     /**
+     * Recherche un téléphone dans l'annuaire du central.
+     *
      * @param number numéro recherché
      * @return le téléphone enregistré sous ce numéro, ou {@code null} s'il n'existe pas
      */
@@ -75,6 +80,8 @@ public class Switchboard {
     }
 
     /**
+     * Renvoie le numéro du correspondant actuellement en ligne avec ce téléphone.
+     *
      * @param number numéro d'un téléphone
      * @return le numéro du correspondant en ligne avec ce téléphone,
      *         ou {@code null} s'il n'est pas en communication
@@ -84,6 +91,8 @@ public class Switchboard {
     }
 
     /**
+     * Renvoie le numéro du correspondant mis en attente (F3) par cet abonné.
+     *
      * @param number numéro d'un abonné F3
      * @return le numéro du correspondant que cet abonné a mis en attente
      *         ({@link PhoneState#ON_HOLD}), ou {@code null} s'il n'y en a pas
@@ -93,13 +102,10 @@ public class Switchboard {
     }
 
     /**
-     * Traite un décroché, appelé par {@link Phone#pickUp()}.
-     * <ul>
-     *   <li>{@code IDLE} : passe en {@link PhoneState#DIAL_TONE}.</li>
-     *   <li>{@code RINGING} : répond, l'appelé et l'appelant passent en
-     *       {@link PhoneState#CONNECTED} si l'appelant attend toujours.</li>
-     *   <li>Autres états : sans effet.</li>
-     * </ul>
+     * Gère le décroché d'un téléphone (appelé par {@link Phone#pickUp()}).
+     * Passe en {@link PhoneState#DIAL_TONE} si le téléphone est au repos,
+     * ou répond à l'appel s'il sonne (les deux passent en {@link PhoneState#CONNECTED}).
+     * Ne fait rien dans les autres états.
      *
      * @param number numéro du téléphone qui décroche
      * @throws IllegalArgumentException si le numéro n'est pas enregistré
@@ -122,22 +128,17 @@ public class Switchboard {
     }
 
     /**
-     * Traite la composition d'un numéro, appelé par {@link Phone#dial(String)}.
-     * <p>
-     * Précondition : l'appelant est en {@link PhoneState#DIAL_TONE}, sinon l'appel
-     * est ignoré. La cible est d'abord résolue en suivant les renvois F2. Ensuite :
-     * <ul>
-     *   <li>cible libre : elle sonne et l'appelant passe en {@link PhoneState#WAITING_ANSWER} ;</li>
-     *   <li>cible en ligne avec F3 activée chez elle et aucun double appel en cours :
-     *       elle reçoit le signal de double appel et l'appelant attend ;</li>
-     *   <li>sinon (numéro {@code null}, inconnu, soi-même, boucle de renvois, cible
-     *       occupée) : l'appelant passe en {@link PhoneState#BUSY_TONE}.</li>
-     * </ul>
-     * F2 étant appliquée avant F3, un abonné ayant les deux features voit ses appels
-     * renvoyés et ne reçoit jamais de double appel (conflit F2 / F3).
+     * Gère la composition d'un numéro (appelé par {@link Phone#dial(String)}).
+     * L'appelant doit être en {@link PhoneState#DIAL_TONE}, sinon l'action est ignorée.
+     * Le central suit d'abord les renvois F2, puis fait sonner la cible si elle est libre,
+     * déclenche le signal de double appel F3 si elle est en ligne et disponible,
+     * ou renvoie {@link PhoneState#BUSY_TONE} dans tous les autres cas
+     * (numéro inconnu, {@code null}, soi-même, boucle de renvoi ou cible occupée).
+     * Comme F2 passe avant F3, un abonné avec les deux options activées a son appel renvoyé
+     * sans recevoir de double appel (conflit F2 / F3).
      *
      * @param callerNumber numéro de l'appelant
-     * @param targetNumber numéro composé, éventuellement {@code null} ou inconnu
+     * @param targetNumber numéro composé (peut être {@code null} ou inconnu)
      * @throws IllegalArgumentException si l'appelant n'est pas enregistré
      */
     void handleDial(String callerNumber, String targetNumber) {
@@ -215,14 +216,11 @@ public class Switchboard {
     }
 
     /**
-     * Traite un raccroché, appelé par {@link Phone#hangUp()}.
-     * <p>
-     * Le téléphone revient toujours à {@link PhoneState#IDLE} et tous ses appels
-     * sont terminés : sonnerie annulée ou rejetée (l'autre côté passe en
-     * {@link PhoneState#IDLE} ou {@link PhoneState#BUSY_TONE}), double appel annulé,
-     * correspondant en ligne ou en attente passé en {@link PhoneState#DISCONNECTED}.
-     * Exception F3 : si le correspondant en ligne avait un double appel en attente,
-     * ce double appel sonne chez lui ({@link PhoneState#RINGING}).
+     * Gère le raccrochage d'un téléphone (appelé par {@link Phone#hangUp()}).
+     * Le téléphone revient toujours à {@link PhoneState#IDLE} et libère ses appels en cours
+     * (sonnerie annulée ou rejetée, double appel annulé, correspondant en ligne ou en attente
+     * passé en {@link PhoneState#DISCONNECTED}). Si le correspondant en ligne avait un double
+     * appel F3 en attente, ce double appel passe en {@link PhoneState#RINGING} chez lui.
      *
      * @param number numéro du téléphone qui raccroche
      * @throws IllegalArgumentException si le numéro n'est pas enregistré
@@ -306,13 +304,10 @@ public class Switchboard {
     }
 
     /**
-     * Traite un appui sur FLASH, appelé par {@link Phone#flash()}. Sans effet si
-     * {@link Feature#F3_CW} est désactivée ou si le téléphone n'est pas en ligne.
-     * <ul>
-     *   <li>Double appel en attente : le correspondant actuel est mis en
-     *       {@link PhoneState#ON_HOLD} et l'abonné prend le nouvel appelant.</li>
-     *   <li>Correspondant déjà en attente : l'abonné bascule entre les deux.</li>
-     * </ul>
+     * Gère un appui sur la touche FLASH (appelé par {@link Phone#flash()}).
+     * Ne fait rien si {@link Feature#F3_CW} est désactivée ou si le téléphone n'est pas en ligne.
+     * Prend le double appel en attente en mettant le correspondant actuel en {@link PhoneState#ON_HOLD},
+     * ou bascule entre la ligne active et la ligne en attente.
      *
      * @param number numéro du téléphone qui appuie sur FLASH
      * @throws IllegalArgumentException si le numéro n'est pas enregistré

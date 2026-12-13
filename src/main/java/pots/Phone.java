@@ -36,19 +36,17 @@ public class Phone {
     }
 
     /**
-     * Décroche : donne la tonalité si le téléphone est au repos, ou répond
-     * à un appel s'il sonne. Sans effet dans les autres états.
+     * Décroche le combiné (donne la tonalité si le téléphone est au repos, ou répond
+     * à un appel s'il sonne). Ne fait rien dans les autres états.
      */
     public void pickUp() {
         switchboard.handlePickUp(number);
     }
 
     /**
-     * Compose un numéro. N'a d'effet que si le téléphone a la tonalité
-     * ({@link PhoneState#DIAL_TONE}).
+     * Compose un numéro (ne fait rien si le téléphone n'est pas en {@link PhoneState#DIAL_TONE}).
      *
-     * @param targetNumber numéro appelé ; un numéro inconnu, {@code null} ou le
-     *                     numéro du téléphone lui-même donne la tonalité d'occupation
+     * @param targetNumber numéro appelé (un numéro inconnu, {@code null} ou soi-même donne occupé)
      */
     public void dial(String targetNumber) {
         switchboard.handleDial(number, targetNumber);
@@ -71,12 +69,20 @@ public class Phone {
         switchboard.handleFlash(number);
     }
 
-    /** @return le numéro du téléphone */
+    /**
+     * Renvoie le numéro de ce téléphone.
+     *
+     * @return le numéro du téléphone
+     */
     public String getNumber() {
         return number;
     }
 
-    /** @return l'état courant du téléphone */
+    /**
+     * Renvoie l'état courant du téléphone.
+     *
+     * @return l'état courant du téléphone
+     */
     public PhoneState getState() {
         return state;
     }
@@ -90,7 +96,11 @@ public class Phone {
         this.state = state;
     }
 
-    /** @return le numéro de renvoi sur occupation (F2), ou {@code null} si aucun */
+    /**
+     * Renvoie le numéro de renvoi sur occupation (F2).
+     *
+     * @return le numéro de renvoi sur occupation (F2), ou {@code null} si aucun
+     */
     public String getForwardOnBusyNumber() {
         return forwardOnBusyNumber;
     }
@@ -106,7 +116,11 @@ public class Phone {
         this.forwardOnBusyNumber = forwardOnBusyNumber;
     }
 
-    /** @return {@code true} si l'abonné a activé le double appel (F3) */
+    /**
+     * Indique si l'abonné a activé le double appel (F3).
+     *
+     * @return {@code true} si l'abonné a activé le double appel (F3)
+     */
     public boolean isCallWaitingEnabled() {
         return callWaitingEnabled;
     }
@@ -121,7 +135,11 @@ public class Phone {
         this.callWaitingEnabled = callWaitingEnabled;
     }
 
-    /** @return {@code true} si un double appel (F3) attend que l'abonné appuie sur FLASH */
+    /**
+     * Indique si un double appel (F3) est en attente de bascule.
+     *
+     * @return {@code true} si un double appel (F3) attend que l'abonné appuie sur FLASH
+     */
     public boolean hasCallWaitingAlert() {
         return callWaitingAlert;
     }

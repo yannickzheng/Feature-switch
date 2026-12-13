@@ -26,7 +26,13 @@ Pour lancer uniquement le test de conflit F2 / F3 :
 mvn test -Dtest=F2F3IntegrationConflictTest
 ```
 
-## Couverture de code
+## Couverture de code et Javadoc
 
 `mvn test` génère aussi un rapport de couverture JaCoCo (même moteur qu'EclEmma) :
 ouvrir `target/site/jacoco/index.html`.
+
+Pour générer la documentation Javadoc HTML (`target/reports/apidocs/index.html`) :
+
+```bash
+mvn javadoc:javadoc
+```

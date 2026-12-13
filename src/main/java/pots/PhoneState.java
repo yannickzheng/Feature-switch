@@ -8,13 +8,13 @@ public enum PhoneState {
     IDLE,
     /** Décroché, prêt à composer un numéro. */
     DIAL_TONE,
-    /** Appelé : le téléphone sonne. */
+    /** Le téléphone sonne sur un appel entrant. */
     RINGING,
-    /** Appelant : attend que l'appelé décroche (sonnerie ou double appel). */
+    /** L'appelant attend que le destinataire décroche (sonnerie ou double appel). */
     WAITING_ANSWER,
     /** En communication avec un correspondant. */
     CONNECTED,
-    /** Tonalité d'occupation : appel impossible ou rejeté. */
+    /** Tonalité d'occupation (appel impossible ou rejeté). */
     BUSY_TONE,
     /** Le correspondant a raccroché, il faut raccrocher à son tour. */
     DISCONNECTED,

@@ -31,14 +31,14 @@ class SwitchboardTest {
         phoneD = switchboard.registerPhone("104");
     }
 
-    /** A appelle B et B décroche : A et B sont en ligne. */
+    /** Connecte A et B en ligne (A appelle B et B décroche). */
     private void connectAtoB() {
         phoneA.pickUp();
         phoneA.dial("102");
         phoneB.pickUp();
     }
 
-    /** F3 actif : A et B en ligne, puis C appelle B (double appel en attente). */
+    /** Met en place un double appel F3 sur B (A et B en ligne, puis C appelle B). */
     private void callWaitingOnB() {
         flags.enable(Feature.F3_CW);
         phoneB.setCallWaitingEnabled(true);

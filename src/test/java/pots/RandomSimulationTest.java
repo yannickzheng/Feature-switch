@@ -13,11 +13,11 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Test aléatoire par simulation : un {@link TelephoneUser} joue un grand nombre
- * d'actions sur 4 téléphones et on vérifie les invariants POTS après chaque action.
- * <p>
- * Le test est lancé pour chaque configuration de flags (aucune, F2, F3, F2 + F3)
- * avec des graines fixes, ce qui le rend reproductible.
+ * Simulation aléatoire avec {@link TelephoneUser} sur 4 téléphones, en vérifiant
+ * les invariants POTS après chaque action.
+ *
+ * Lancée pour chaque configuration de flags (aucune, F2, F3, F2 + F3) avec des graines
+ * fixes pour pouvoir rejouer exactement les mêmes tirages.
  */
 class RandomSimulationTest {
 

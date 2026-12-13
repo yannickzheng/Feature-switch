@@ -7,15 +7,12 @@ import java.util.Random;
 
 /**
  * Utilisateur simulé qui joue des actions aléatoires sur un ensemble de téléphones.
- * <p>
- * À chaque appel de {@link #step()}, il choisit un téléphone au hasard et lui fait
- * faire une action parmi {@code pickUp}, {@code dial}, {@code hangUp} et {@code flash}.
- * Les numéros composés incluent le numéro du téléphone lui-même et un numéro inconnu,
- * pour explorer aussi les cas d'erreur.
- * <p>
- * Le générateur est initialisé avec une graine : une simulation qui échoue peut donc
- * être rejouée à l'identique. Les dernières actions sont gardées dans un historique
- * pour expliquer un échec.
+ *
+ * À chaque appel de {@link #step()}, il choisit un téléphone au hasard et lance une action
+ * parmi {@code pickUp}, {@code dial}, {@code hangUp} et {@code flash}. Les numéros composés
+ * incluent le téléphone lui-même et un numéro inconnu pour tester aussi les cas d'erreur.
+ * La graine du générateur rend la simulation reproductible, et les dernières actions sont
+ * gardées en mémoire pour pouvoir retracer un éventuel échec.
  */
 public class TelephoneUser {
 
@@ -44,8 +41,8 @@ public class TelephoneUser {
     }
 
     /**
-     * Donne des réglages F2 / F3 aléatoires à chaque téléphone : renvoi sur occupation
-     * vers un autre numéro (ou aucun) et double appel activé ou non.
+     * Donne des réglages F2 et F3 aléatoires à chaque téléphone
+     * (renvoi sur occupation vers un numéro ou aucun, double appel activé ou non).
      */
     public void randomizeSettings() {
         for (Phone phone : phones) {

@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests unitaires de {@link Phone}, méthode par méthode.
- * Le téléphone délègue ses actions au central : on utilise un vrai {@link Switchboard}.
+ * Tests unitaires de {@link Phone}, méthode par méthode
+ * (le téléphone délègue ses actions à un vrai {@link Switchboard}).
  */
 class PhoneTest {
 

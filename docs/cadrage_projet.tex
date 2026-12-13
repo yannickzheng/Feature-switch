@@ -101,10 +101,10 @@ sur un système téléphonique (POTS)}\\[10pt]
 \vspace{2pt}
 }}
 
-\vspace{10pt}
+\vspace{5pt}
 
 % --- Sommaire ---
-{\small
+{\small\setlength{\parskip}{1.5pt}
 \renewcommand{\contentsname}{\sffamily\normalsize\color{accent}Sommaire}
 \tableofcontents
 }
@@ -150,6 +150,48 @@ Dans la littérature en génie logiciel (Zave, 1993 ; Calder et al., 2003), la t
 \subsection{Pairwise testing}
 
 Les travaux empiriques du NIST (Kuhn et al., 2004) sur plusieurs systèmes logiciels indiquent que la majorité des défauts (environ 70\,\% à 90\,\%) sont déclenchés par une seule fonctionnalité ou par l'interaction de deux fonctionnalités. Les défauts qui exigent trois fonctionnalités actives simultanément sont moins fréquents, mais passent inaperçus si les tests se limitent à une couverture de degré 2.
+
+\subsection{Outils industriels de gestion des feature toggles en Java}
+
+Dans l'industrie, la gestion des \emph{feature toggles} ne se limite pas à quelques booléens écrits en dur dans le code. Selon le moment où l'on souhaite activer ou couper une fonctionnalité (à la compilation, au démarrage ou à chaud en production), on rencontre cinq grandes approches :
+\begin{itemize}
+    \item \emph{Gestion statique dans le code source} : les flags sont définis sous forme de constantes, d'énumérations ou de collections en mémoire. Aucune dépendance externe n'est nécessaire et le coût à l'exécution est quasiment nul, mais changer un flag en production impose de redéployer.
+    \item \emph{Profils de compilation (ex.\ Maven)} : le bloc \texttt{<profiles>} du fichier \texttt{pom.xml} permet de choisir quelles ressources ou modules embarquer dès le \emph{build} (par exemple \texttt{mvn package -Pfeature-f2}). Le code non activé peut être exclu du livrable, mais chaque combinaison demande une nouvelle compilation.
+    \item \emph{Plugins IDE et outils d'analyse statique} : ces outils assistent le développeur au quotidien (affichage de l'état des flags dans IntelliJ ou Eclipse, repérage et nettoyage automatique des flags obsolètes comme avec \emph{Piranha} d'Uber), sans porter eux-mêmes l'exécution.
+    \item \emph{Librairies Java dédiées (JAR)} : intégrées comme dépendances Maven classiques, elles stockent l'état des flags à l'extérieur du code (fichier de propriétés, base SQL, Redis) et offrent des règles d'activation ciblées (par utilisateur, date ou pourcentage de trafic) avec une console d'administration.
+    \item \emph{Plateformes dynamiques côté serveur / SaaS} : sur des systèmes distribués, l'évaluation des flags est déportée sur un serveur centralisé auto-hébergé (\emph{Unleash}, \emph{Flagsmith}) ou en SaaS (\emph{LaunchDarkly}, \emph{ConfigCat}). Le basculement se fait à chaud sans redémarrage (\emph{kill switch}, déploiement canari, A/B testing), et la spécification \emph{OpenFeature} (CNCF) vise à standardiser l'API côté application pour éviter le verrouillage fournisseur.
+\end{itemize}
+
+Dans l'écosystème Java d'entreprise, deux librairies open source ressortent particulièrement :
+\begin{itemize}
+    \item \textbf{Togglz} : librairie légère très répandue avec Spring Boot et Jakarta EE. Chaque fonctionnalité est typée via une \texttt{enum} implémentant l'interface \texttt{Feature}, ce qui évite les fautes de frappe. L'état est consulté via un \texttt{FeatureManager} branché sur un \texttt{StateRepository} interchangeable (mémoire, \texttt{.properties}, JDBC, Redis, MongoDB), avec console web intégrée, stratégies d'activation prêtes à l'emploi et extensions JUnit.
+    \item \textbf{FF4J (\emph{Feature Flipping for Java})} : solution plus complète orientée \og tout-en-un\fg{} (persistance XML, YAML, SQL, NoSQL, API REST, console web, suivi et audit des appels). Elle propose aussi une approche par programmation orientée aspect (AOP) via l'annotation \texttt{@Flip}, qui évite de multiplier les blocs \texttt{if/else} directement dans le code métier.
+\end{itemize}
+
+Le tableau~\ref{tab:outils} résume les avantages et limites de ces différentes approches.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X @{}}
+\toprule
+\rowcolor{accentlight}
+\textbf{Approche / Outil} & \textbf{Activation} & \textbf{Avantages principaux} & \textbf{Inconvénients / Limites} \\
+\midrule
+Code statique (constantes / Set) & Compilation ou mémoire & Zéro dépendance, très rapide, comportement 100\,\% déterministe en test. & Pas conçu pour basculer à chaud en production ; risque d'accumulation de \texttt{if/else}. \\
+Profils Maven (\texttt{pom.xml}) & Build (packaging) & Natif dans Maven ; permet d'alléger le livrable final. & Aucune souplesse à l'exécution ; recompiler pour 256 combinaisons est impraticable. \\
+Plugins IDE / analyse statique & Développement (CI / IDE) & Aide à lire le code conditionnel et à purger les flags périmés. & Ne gère pas l'exécution des flags ; dépend de l'IDE ou d'un outil tiers. \\
+Togglz (JAR Java) & Exécution (dynamique) & Typage fort par \texttt{enum}, console web, bonne intégration Spring et JUnit. & Surcouche et stockage externe inutiles pour un petit simulateur local. \\
+FF4J (JAR Java) & Exécution (dynamique) & Très complet (AOP \texttt{@Flip}, API REST, audit, nombreux stockages). & Architecture lourde à configurer pour un projet de recherche léger en mémoire. \\
+Serveur dédié / SaaS & Exécution (temps réel) & Pilotage à chaud sans redéploiement, ciblage fin (canari, A/B testing). & Coût d'hébergement, dépendance réseau, risque de verrouillage fournisseur. \\
+\bottomrule
+\end{tabularx}
+\caption{Comparatif des principales approches et outils de gestion des feature toggles en Java.}
+\label{tab:outils}
+\end{table}
+
+\textbf{Choix retenu pour notre projet POTS.} Togglz, FF4J ou un serveur dédié répondent surtout à des besoins d'exploitation en production (bascule à chaud, ciblage d'utilisateurs). Notre objectif est différent : exécuter vite et de manière reproductible des campagnes de tests d'intégration sur 256 configurations. Garder notre propre classe \texttt{FeatureFlags} (adossée à l'énumération \texttt{Feature}) nous garantit un déterminisme total sans état externe, un changement instantané des flags entre deux tests JUnit et un code métier (\texttt{Switchboard}) lisible sans surcouche framework.
 
 % ============================================================================
 \section{Spécification du système de base (POTS)}
@@ -230,7 +272,6 @@ Les tests d'intégration cibleront notamment les conflits suivants :
 \end{itemize}
 
 % ============================================================================
-\newpage
 \section{Architecture et protocole expérimental}
 
 \subsection{Structure du code Java}
@@ -277,7 +318,6 @@ Un \emph{bug d'intégration} est comptabilisé lorsqu'une combinaison de flags v
 \end{enumerate}
 
 % ============================================================================
-\newpage
 \section{Planning prévisionnel}
 
 \begin{table}[H]
@@ -290,9 +330,9 @@ Un \emph{bug d'intégration} est comptabilisé lorsqu'une combinaison de flags v
 \textbf{Phase} & \textbf{Période} & \textbf{Objectifs principaux} & \textbf{Statut} \\
 \midrule
 Étape 1 & Nov. 2026 & Mise en place Git/Maven, cadrage, socle POTS, \texttt{FeatureFlags} et tests de base. & Terminé \\
-Étape 2 & Déc. 2026 & Implémentation de F2 (\texttt{CFB}) et F3 (\texttt{CW}), tests unitaires et mise en évidence du conflit F2/F3 (présentation intermédiaire). & Terminé \\
-Étape 3 & Jan.--Fév. 2027 & Implémentation et tests des 6 autres fonctionnalités (F1, F4, F5, F6, F7, F8). & À venir \\
-Étape 4 & Mars--Avr. 2027 & Campagnes expérimentales (paires isolées, pairwise 2-wise, incrémental, exhaustif 256), analyse des résultats et rapport final. & À venir \\
+Étape 2 & Déc. 2026 & Implémentation de F2 (\texttt{CFB}) et F3 (\texttt{CW}), conflit F2/F3, couverture JaCoCo (100\,\% lignes), simulation aléatoire (\texttt{TelephoneUser}), Javadoc et état de l'art outils. & Terminé \\
+Étape 3 & Jan. 2027 & Implémentation et tests des 6 autres fonctionnalités (F1, F4, F5, F6, F7, F8). & À venir \\
+Étape 4 & Jan. 2027 & Campagnes expérimentales (paires isolées, pairwise 2-wise, incrémental, exhaustif 256), analyse des résultats et rapport final. & À venir \\
 \bottomrule
 \end{tabularx}
 \caption{Feuille de route du projet.}
@@ -309,6 +349,8 @@ Un \emph{bug d'intégration} est comptabilisé lorsqu'une combinaison de flags v
     \item M.~Fowler (2010). \emph{FeatureToggle}. \url{https://martinfowler.com/bliki/FeatureToggle.html}
     \item P.~Hodgson (2017). \emph{Feature Toggles (aka Feature Flags)}. \url{https://martinfowler.com/articles/feature-toggles.html}
     \item D.~R.~Kuhn, D.~R.~Wallace, A.~M.~Gallo Jr. (2004). \emph{Software Fault Interactions and Implications for Software Testing}. IEEE Transactions on Software Engineering, 30(6), 418--421.
+    \item Togglz -- \emph{Feature Flags for the Java platform}. \url{https://www.togglz.org}
+    \item FF4J -- \emph{Feature Flipping for Java}. \url{https://github.com/ff4j/ff4j}
     \item P.~Zave (1993). \emph{Feature interactions and formal specifications in telecommunications}. IEEE Computer, 26(8), 20--28.
 \end{itemize}
 }

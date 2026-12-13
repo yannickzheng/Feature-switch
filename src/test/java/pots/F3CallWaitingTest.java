@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests pour la feature F3 : Call Waiting (double appel).
+ * Tests pour la feature F3 (Call Waiting, double appel).
  */
 class F3CallWaitingTest {
 

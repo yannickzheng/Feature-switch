@@ -14,6 +14,12 @@ public class FeatureFlags {
     private final Set<Feature> enabledFeatures = new HashSet<>();
 
     /**
+     * Crée un gestionnaire avec toutes les features désactivées.
+     */
+    public FeatureFlags() {
+    }
+
+    /**
      * Active une feature. Sans effet si elle est déjà active.
      *
      * @param feature la feature à activer
@@ -32,6 +38,8 @@ public class FeatureFlags {
     }
 
     /**
+     * Indique si une feature est active.
+     *
      * @param feature la feature à tester
      * @return {@code true} si la feature est active
      */
@@ -47,10 +55,10 @@ public class FeatureFlags {
     }
 
     /**
-     * Active exactement les features données et désactive toutes les autres.
-     * Utile pour décrire une configuration de test.
+     * Active exactement les features données et désactive toutes les autres
+     * (pratique pour préparer une configuration de test).
      *
-     * @param features les features à activer (aucune : POTS de base)
+     * @param features les features à activer (aucune pour le POTS de base)
      */
     public void enableOnly(Feature... features) {
         disableAll();
