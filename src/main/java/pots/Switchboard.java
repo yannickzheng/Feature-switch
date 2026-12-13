@@ -8,6 +8,15 @@ import java.util.Set;
 /**
  * Central téléphonique qui gère les appels entre téléphones
  * selon les feature toggles activés.
+ * <p>
+ * Le central tient l'annuaire des téléphones et l'état de tous les appels
+ * (sonneries, communications, doubles appels et mises en attente). C'est lui qui
+ * change l'état des {@link Phone} en réponse à leurs actions, et qui consulte les
+ * {@link FeatureFlags} avant d'appliquer F2 (renvoi sur occupation) ou F3 (double appel).
+ * <p>
+ * Invariants maintenus : une communication est toujours symétrique (A en ligne avec B
+ * si et seulement si B est en ligne avec A), aucun téléphone n'est en ligne avec
+ * lui-même, et {@code hangUp()} ramène toujours le téléphone à {@link PhoneState#IDLE}.
  */
 public class Switchboard {
 
@@ -26,14 +35,28 @@ public class Switchboard {
     // F3 : abonné -> correspondant mis en attente (ON_HOLD)
     private final Map<String, String> heldCalls = new HashMap<>();
 
+    /**
+     * Crée un central sans téléphone.
+     *
+     * @param flags feature toggles consultés par le central ; ils peuvent être
+     *              modifiés ensuite, le central lit toujours leur valeur courante
+     */
     public Switchboard(FeatureFlags flags) {
         this.flags = flags;
     }
 
+    /** @return les feature toggles du central */
     public FeatureFlags getFlags() {
         return flags;
     }
 
+    /**
+     * Crée un téléphone au repos et l'enregistre dans l'annuaire du central.
+     *
+     * @param number numéro du nouveau téléphone
+     * @return le téléphone créé
+     * @throws IllegalArgumentException si le numéro est déjà enregistré
+     */
     public Phone registerPhone(String number) {
         if (phones.containsKey(number)) {
             throw new IllegalArgumentException("Numéro déjà enregistré : " + number);
@@ -43,18 +66,44 @@ public class Switchboard {
         return phone;
     }
 
+    /**
+     * @param number numéro recherché
+     * @return le téléphone enregistré sous ce numéro, ou {@code null} s'il n'existe pas
+     */
     public Phone getPhone(String number) {
         return phones.get(number);
     }
 
+    /**
+     * @param number numéro d'un téléphone
+     * @return le numéro du correspondant en ligne avec ce téléphone,
+     *         ou {@code null} s'il n'est pas en communication
+     */
     public String getConnectedPartner(String number) {
         return activeCalls.get(number);
     }
 
+    /**
+     * @param number numéro d'un abonné F3
+     * @return le numéro du correspondant que cet abonné a mis en attente
+     *         ({@link PhoneState#ON_HOLD}), ou {@code null} s'il n'y en a pas
+     */
     public String getHeldPartner(String number) {
         return heldCalls.get(number);
     }
 
+    /**
+     * Traite un décroché, appelé par {@link Phone#pickUp()}.
+     * <ul>
+     *   <li>{@code IDLE} : passe en {@link PhoneState#DIAL_TONE}.</li>
+     *   <li>{@code RINGING} : répond, l'appelé et l'appelant passent en
+     *       {@link PhoneState#CONNECTED} si l'appelant attend toujours.</li>
+     *   <li>Autres états : sans effet.</li>
+     * </ul>
+     *
+     * @param number numéro du téléphone qui décroche
+     * @throws IllegalArgumentException si le numéro n'est pas enregistré
+     */
     void handlePickUp(String number) {
         Phone phone = getRegisteredPhone(number);
 
@@ -72,6 +121,25 @@ public class Switchboard {
         }
     }
 
+    /**
+     * Traite la composition d'un numéro, appelé par {@link Phone#dial(String)}.
+     * <p>
+     * Précondition : l'appelant est en {@link PhoneState#DIAL_TONE}, sinon l'appel
+     * est ignoré. La cible est d'abord résolue en suivant les renvois F2. Ensuite :
+     * <ul>
+     *   <li>cible libre : elle sonne et l'appelant passe en {@link PhoneState#WAITING_ANSWER} ;</li>
+     *   <li>cible en ligne avec F3 activée chez elle et aucun double appel en cours :
+     *       elle reçoit le signal de double appel et l'appelant attend ;</li>
+     *   <li>sinon (numéro {@code null}, inconnu, soi-même, boucle de renvois, cible
+     *       occupée) : l'appelant passe en {@link PhoneState#BUSY_TONE}.</li>
+     * </ul>
+     * F2 étant appliquée avant F3, un abonné ayant les deux features voit ses appels
+     * renvoyés et ne reçoit jamais de double appel (conflit F2 / F3).
+     *
+     * @param callerNumber numéro de l'appelant
+     * @param targetNumber numéro composé, éventuellement {@code null} ou inconnu
+     * @throws IllegalArgumentException si l'appelant n'est pas enregistré
+     */
     void handleDial(String callerNumber, String targetNumber) {
         Phone caller = getRegisteredPhone(callerNumber);
 
@@ -90,11 +158,8 @@ public class Switchboard {
             return;
         }
 
+        // resolveTarget ne renvoie que le numéro d'un téléphone enregistré
         Phone target = phones.get(finalTarget);
-        if (target == null) {
-            caller.setState(PhoneState.BUSY_TONE);
-            return;
-        }
 
         if (target.getState() != PhoneState.IDLE) {
             // F3 : double appel si la cible est déjà en communication
@@ -118,13 +183,16 @@ public class Switchboard {
         target.setState(PhoneState.RINGING);
     }
 
-    // Suit les renvois F2 tout en bloquant les boucles et le retour vers l'appelant
+    // Suit les renvois F2 tout en bloquant les boucles et le retour vers l'appelant.
+    // Renvoie le numéro d'un téléphone enregistré, ou null si l'appel est impossible.
+    // targetNumber n'est jamais null (vérifié par handleDial) et un renvoi n'est suivi
+    // que s'il est non null : la boucle ne se termine que par un return.
     private String resolveTarget(String callerNumber, String targetNumber) {
         Set<String> visited = new HashSet<>();
         visited.add(callerNumber);
 
         String current = targetNumber;
-        while (current != null) {
+        while (true) {
             if (visited.contains(current)) {
                 return null;
             }
@@ -144,9 +212,21 @@ public class Switchboard {
 
             return current;
         }
-        return null;
     }
 
+    /**
+     * Traite un raccroché, appelé par {@link Phone#hangUp()}.
+     * <p>
+     * Le téléphone revient toujours à {@link PhoneState#IDLE} et tous ses appels
+     * sont terminés : sonnerie annulée ou rejetée (l'autre côté passe en
+     * {@link PhoneState#IDLE} ou {@link PhoneState#BUSY_TONE}), double appel annulé,
+     * correspondant en ligne ou en attente passé en {@link PhoneState#DISCONNECTED}.
+     * Exception F3 : si le correspondant en ligne avait un double appel en attente,
+     * ce double appel sonne chez lui ({@link PhoneState#RINGING}).
+     *
+     * @param number numéro du téléphone qui raccroche
+     * @throws IllegalArgumentException si le numéro n'est pas enregistré
+     */
     void handleHangUp(String number) {
         Phone phone = getRegisteredPhone(number);
 
@@ -209,7 +289,15 @@ public class Switchboard {
             activeCalls.remove(partnerNumber);
             Phone partner = phones.get(partnerNumber);
             if (partner != null && partner.getState() == PhoneState.CONNECTED) {
-                partner.setState(PhoneState.DISCONNECTED);
+                // F3 : un double appel en attente sonne alors chez l'abonné
+                String waitingCallerOfPartner = waitingCalls.remove(partnerNumber);
+                if (waitingCallerOfPartner != null) {
+                    partner.setCallWaitingAlert(false);
+                    ringingCalls.put(waitingCallerOfPartner, partnerNumber);
+                    partner.setState(PhoneState.RINGING);
+                } else {
+                    partner.setState(PhoneState.DISCONNECTED);
+                }
             }
         }
 
@@ -217,6 +305,18 @@ public class Switchboard {
         phone.setState(PhoneState.IDLE);
     }
 
+    /**
+     * Traite un appui sur FLASH, appelé par {@link Phone#flash()}. Sans effet si
+     * {@link Feature#F3_CW} est désactivée ou si le téléphone n'est pas en ligne.
+     * <ul>
+     *   <li>Double appel en attente : le correspondant actuel est mis en
+     *       {@link PhoneState#ON_HOLD} et l'abonné prend le nouvel appelant.</li>
+     *   <li>Correspondant déjà en attente : l'abonné bascule entre les deux.</li>
+     * </ul>
+     *
+     * @param number numéro du téléphone qui appuie sur FLASH
+     * @throws IllegalArgumentException si le numéro n'est pas enregistré
+     */
     void handleFlash(String number) {
         Phone phone = getRegisteredPhone(number);
 
