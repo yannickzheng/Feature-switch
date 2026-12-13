@@ -90,11 +90,8 @@ public class Switchboard {
             return;
         }
 
+        // resolveTarget ne renvoie que le numéro d'un téléphone enregistré
         Phone target = phones.get(finalTarget);
-        if (target == null) {
-            caller.setState(PhoneState.BUSY_TONE);
-            return;
-        }
 
         if (target.getState() != PhoneState.IDLE) {
             // F3 : double appel si la cible est déjà en communication
@@ -118,13 +115,16 @@ public class Switchboard {
         target.setState(PhoneState.RINGING);
     }
 
-    // Suit les renvois F2 tout en bloquant les boucles et le retour vers l'appelant
+    // Suit les renvois F2 tout en bloquant les boucles et le retour vers l'appelant.
+    // Renvoie le numéro d'un téléphone enregistré, ou null si l'appel est impossible.
+    // targetNumber n'est jamais null (vérifié par handleDial) et un renvoi n'est suivi
+    // que s'il est non null : la boucle ne se termine que par un return.
     private String resolveTarget(String callerNumber, String targetNumber) {
         Set<String> visited = new HashSet<>();
         visited.add(callerNumber);
 
         String current = targetNumber;
-        while (current != null) {
+        while (true) {
             if (visited.contains(current)) {
                 return null;
             }
@@ -144,7 +144,6 @@ public class Switchboard {
 
             return current;
         }
-        return null;
     }
 
     void handleHangUp(String number) {
